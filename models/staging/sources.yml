@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: metroeats
+    schema: public
+    description: Raw MetroEats marketplace data imported into Neon PostgreSQL.
+
+    tables:
+      - name: customers
+        description: Customer master data with one row per customer.
+
+      - name: restaurants
+        description: Restaurant master data with one row per restaurant.
+
+      - name: menu_items
+        description: Menu item master data with one row per item.
+
+      - name: drivers
+        description: Driver master data with one row per driver.
+
+      - name: orders
+        description: Denormalized transaction data with one row per order line.

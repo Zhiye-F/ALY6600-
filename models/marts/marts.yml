@@ -1,0 +1,282 @@
+version: 2
+
+models:
+
+  - name: dim_customer
+    description: >
+      Customer dimension combining SCD Type 2 history
+      with current Type 1 contact information.
+
+    columns:
+      - name: customer_key
+        description: >
+          Unique customer version key. Duplicate keys
+          could inflate customer-level sales and tips.
+        tests:
+          - unique
+          - not_null
+
+      - name: customer_id
+        description: >
+          Natural customer identifier. Multiple records
+          are allowed for historical customer versions.
+        tests:
+          - not_null
+
+      - name: effective_start_date
+        description: >
+          Start of the observed customer version.
+          Missing dates prevent accurate temporal joins.
+        tests:
+          - not_null
+
+      - name: is_current
+        description: >
+          Indicates whether the customer version is current.
+        tests:
+          - not_null
+
+  - name: dim_restaurant
+    description: Current restaurant attributes.
+
+    columns:
+      - name: restaurant_key
+        description: >
+          Unique restaurant warehouse key. Duplicate keys
+          could overstate restaurant revenue.
+        tests:
+          - unique
+          - not_null
+
+      - name: restaurant_id
+        description: Natural restaurant identifier.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_menu_item
+    description: Current menu item attributes and base prices.
+
+    columns:
+      - name: item_key
+        description: >
+          Unique menu item warehouse key. Duplicate keys
+          could inflate item-level transaction quantities.
+        tests:
+          - unique
+          - not_null
+
+      - name: item_id
+        description: Natural menu item identifier.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_driver
+    description: Current driver operational attributes.
+
+    columns:
+      - name: driver_key
+        description: >
+          Unique driver warehouse key. Duplicate keys
+          could distort driver workload and tip analysis.
+        tests:
+          - unique
+          - not_null
+
+      - name: driver_id
+        description: Natural driver identifier.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_date
+    description: Continuous calendar covering the order period.
+
+    columns:
+      - name: date_key
+        description: >
+          Unique calendar key required for reliable
+          daily and monthly transaction aggregation.
+        tests:
+          - unique
+          - not_null
+
+      - name: calendar_date
+        description: >
+          Each calendar date must appear exactly once.
+        tests:
+          - unique
+          - not_null
+
+      - name: day_of_week
+        description: ISO weekday number from Monday to Sunday.
+        tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7]
+                quote: false
+
+  - name: fct_order_line
+    description: >
+      Transaction fact table at individual order-line grain.
+      Includes financial measures, allocated tips,
+      counting measures and data quality flags.
+
+    columns:
+      - name: order_line_key
+        description: >
+          Unique order-line identifier. Duplicate keys
+          would violate the declared fact table grain
+          and inflate financial measures.
+        tests:
+          - unique
+          - not_null
+
+      - name: order_id
+        description: >
+          Degenerate dimension identifying the original order.
+          Multiple lines per order are expected.
+        tests:
+          - not_null
+
+      - name: customer_key
+        description: >
+          References the appropriate customer version.
+          Missing or invalid keys prevent customer
+          segmentation and loyalty analysis.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+
+      - name: restaurant_key
+        description: >
+          Links transactions to restaurants.
+          Invalid keys prevent restaurant revenue analysis.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_restaurant')
+                field: restaurant_key
+
+      - name: item_key
+        description: >
+          Links each order line to its menu item.
+          Invalid keys prevent product-level analysis.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_menu_item')
+                field: item_key
+
+      - name: driver_key
+        description: >
+          Links transactions to delivery drivers.
+          Invalid keys distort driver performance analysis.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_driver')
+                field: driver_key
+
+      - name: date_key
+        description: >
+          Links transactions to the calendar dimension.
+          Missing dates prevent time-series reporting.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+
+      - name: order_datetime
+        description: Original transaction timestamp.
+        tests:
+          - not_null
+
+      - name: quantity
+        description: >
+          Original quantity ordered. Unusual values
+          are retained and identified using an outlier flag.
+        tests:
+          - not_null
+
+      - name: unit_price
+        description: Historical transaction unit price.
+        tests:
+          - not_null
+
+      - name: gross_sales
+        description: >
+          Original line-level sales before discount.
+          Missing amounts would understate gross sales.
+        tests:
+          - not_null
+
+      - name: discount
+        description: >
+          Line-level discount. NULL represents an
+          unknown amount rather than zero.
+
+      - name: net_sales
+        description: >
+          Gross sales minus discount. NULL is retained
+          when the original discount is unknown.
+
+      - name: allocated_tip
+        description: >
+          Order-level tip allocated across order lines.
+          Allocation must reconcile to the original tip.
+
+      - name: order_line_count
+        description: >
+          Always equals one for each fact record.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1]
+                quote: false
+
+      - name: order_count
+        description: >
+          Equals one for the first line of each order
+          and zero for other lines to avoid double counting.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+
+      - name: cancelled_order_count
+        description: >
+          Equals one for the first line of a cancelled order.
+          Incorrect values would distort cancellation rates.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+
+      - name: quantity_outlier_flag
+        description: >
+          Identifies unusual order quantities without
+          deleting the original transaction records.
+        tests:
+          - not_null
+
+      - name: restaurant_item_mismatch_flag
+        description: >
+          Identifies inconsistencies between order restaurants
+          and the restaurant associated with a menu item.
+        tests:
+          - not_null

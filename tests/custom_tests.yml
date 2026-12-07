@@ -1,0 +1,44 @@
+version: 2
+
+data_tests:
+
+  - name: assert_order_header_consistency
+    description: >
+      Verifies that order-level attributes are consistent
+      across all lines of the same MetroEats order.
+      Failure would make normalization unreliable and
+      could distort order-level tip calculations.
+
+  - name: assert_customer_current_version
+    description: >
+      Ensures that every snapshotted customer has exactly
+      one current version. Multiple current versions
+      could distort customer segmentation and sales totals.
+
+  - name: assert_tip_reconciliation
+    description: >
+      Verifies that allocated line-level tips reconcile
+      exactly to the original order-level tip.
+      Failure would overstate or understate total driver
+      tips and invalidate financial reporting.
+
+  - name: assert_fact_grain
+    description: >
+      Ensures that the fact table preserves the original
+      order-line grain and counts each order exactly once.
+      Failure could inflate sales volumes, order counts
+      and cancellation rates.
+
+  - name: assert_sales_calculation
+    description: >
+      Verifies gross sales and net sales calculations
+      while preserving missing discounts as unknown.
+      Failure could misrepresent MetroEats transaction
+      revenue and discount performance.
+
+  - name: assert_customer_version_overlap
+    description: >
+      Ensures that historical customer versions do not
+      have overlapping validity periods.
+      Failure could duplicate order lines during temporal
+      joins and distort loyalty-tier analysis.

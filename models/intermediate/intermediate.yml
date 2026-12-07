@@ -1,0 +1,146 @@
+version: 2
+
+models:
+  - name: int_customers
+    description: >
+      Physical normalized customer table.
+
+    columns:
+      - name: customer_id
+        description: >
+          Unique natural customer identifier. Duplicate values
+          could cause transaction records to match multiple
+          customer records.
+        tests:
+          - unique
+          - not_null
+
+  - name: int_restaurants
+    description: >
+      Physical normalized restaurant table.
+
+    columns:
+      - name: restaurant_id
+        description: >
+          Unique restaurant identifier required for reliable
+          restaurant-level sales aggregation.
+        tests:
+          - unique
+          - not_null
+
+  - name: int_drivers
+    description: >
+      Physical normalized driver table.
+
+    columns:
+      - name: driver_id
+        description: >
+          Unique driver identifier used to associate orders
+          with delivery operations.
+        tests:
+          - unique
+          - not_null
+
+  - name: int_menu_items
+    description: >
+      Physical normalized menu item table.
+
+    columns:
+      - name: item_id
+        description: >
+          Unique menu item identifier. Duplicate records
+          could inflate item-level sales.
+        tests:
+          - unique
+          - not_null
+
+      - name: restaurant_id
+        description: >
+          Restaurant associated with the menu item.
+          The referenced restaurant must exist.
+        tests:
+          - relationships:
+              arguments:
+                to: ref('int_restaurants')
+                field: restaurant_id
+
+  - name: int_order_headers
+    description: >
+      One row per order, containing order-level attributes
+      and the original tip without line-level duplication.
+
+    columns:
+      - name: order_id
+        description: >
+          Must be unique to ensure that each order-level
+          tip is stored only once.
+        tests:
+          - unique
+          - not_null
+
+      - name: customer_id
+        description: >
+          Every order must reference an existing customer.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_customers')
+                field: customer_id
+
+      - name: restaurant_id
+        description: >
+          Every order must reference an existing restaurant
+          for accurate restaurant-level reporting.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_restaurants')
+                field: restaurant_id
+
+      - name: driver_id
+        description: >
+          Links the order to an existing delivery driver.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_drivers')
+                field: driver_id
+
+  - name: int_order_lines
+    description: >
+      One row per original order line, containing
+      line-level transaction measures.
+
+    columns:
+      - name: order_line_id
+        description: >
+          Generated line identifier. Duplicate identifiers
+          would violate the declared order-line grain.
+        tests:
+          - unique
+          - not_null
+
+      - name: order_id
+        description: >
+          Every order line must belong to an existing
+          order header.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_order_headers')
+                field: order_id
+
+      - name: item_id
+        description: >
+          Every order line must reference an existing
+          menu item.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_menu_items')
+                field: item_id

@@ -1,0 +1,20 @@
+# dbt generated files
+target/
+dbt_packages/
+dbt_modules/
+logs/
+
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Credentials
+profiles.yml
+.env
+.user.yml
+
+# Local files
+.DS_Store
+.vscode/

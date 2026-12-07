@@ -1,0 +1,114 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: >
+      Cleaned customer master data with one row per customer.
+
+    columns:
+      - name: customer_id
+        description: >
+          Natural customer identifier. Duplicate or missing
+          identifiers could cause incorrect customer joins
+          and inflated transaction totals.
+        tests:
+          - unique
+          - not_null
+
+      - name: loyalty_tier
+        description: >
+          Standardized loyalty membership category used
+          for customer segmentation and SCD Type 2 tracking.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['bronze', 'silver', 'gold']
+
+  - name: stg_restaurants
+    description: >
+      Cleaned restaurant master data with standardized
+      cuisine and geographic attributes.
+
+    columns:
+      - name: restaurant_id
+        description: >
+          Natural restaurant identifier. Must be unique
+          to prevent duplicate restaurant matches
+          when joining order records.
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_menu_items
+    description: >
+      Cleaned menu item master data with current base prices.
+
+    columns:
+      - name: item_id
+        description: >
+          Natural menu item identifier. Uniqueness ensures
+          each order line matches a single menu item.
+        tests:
+          - unique
+          - not_null
+
+      - name: restaurant_id
+        description: >
+          Identifies the restaurant associated with each
+          menu item. Every referenced restaurant must
+          exist in the restaurant master data.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_restaurants')
+                field: restaurant_id
+
+  - name: stg_drivers
+    description: >
+      Cleaned driver master data with standardized
+      operational attributes.
+
+    columns:
+      - name: driver_id
+        description: >
+          Natural driver identifier. Duplicate identifiers
+          could inflate sales and tip totals when joined
+          with order records.
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_orders
+    description: >
+      Cleaned transaction data retaining the original
+      order-line grain and preserving missing financial values.
+
+    columns:
+      - name: order_id
+        description: >
+          Original order identifier. Repeated values are
+          expected because one order may contain multiple
+          order lines, but missing identifiers are invalid.
+        tests:
+          - not_null
+
+      - name: order_status
+        description: >
+          Standardized order status used to distinguish
+          delivered transactions from cancelled orders.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['delivered', 'cancelled']
+
+      - name: payment_method
+        description: >
+          Standardized payment method. Controlled values
+          prevent inconsistent payment categories in
+          downstream analysis.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['card', 'paypal', 'apple_pay']

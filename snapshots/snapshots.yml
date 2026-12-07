@@ -1,0 +1,33 @@
+version: 2
+
+snapshots:
+  - name: snap_customers
+    description: >
+      SCD Type 2 snapshot tracking changes in customer
+      location and loyalty membership.
+
+    columns:
+      - name: dbt_scd_id
+        description: >
+          Unique identifier for each historical customer
+          version. Duplicate identifiers could cause
+          historical transactions to match multiple versions.
+        tests:
+          - unique
+          - not_null
+
+      - name: customer_id
+        description: >
+          Natural customer identifier. Multiple versions
+          are allowed, but each version must belong to
+          an identifiable customer.
+        tests:
+          - not_null
+
+      - name: dbt_valid_from
+        description: >
+          Start of the observed customer version.
+          Required for matching transactions to the
+          appropriate historical customer attributes.
+        tests:
+          - not_null
